@@ -39,6 +39,14 @@ spec:
               containerPort: {{ .Values.service.httpPort | default 8080 }}
               protocol: TCP
           env:
+            {{- if .Values.keyVault.enabled }}
+            - name: SPRING_CONFIG_IMPORT
+              value: "file:/mnt/secrets/secrets.yaml"
+            - name: SPRING_PROFILES_ACTIVE
+              value: "{{ .Values.vaultEnv | default "production" }}"
+            - name: SPRING_CLOUD_VAULT_ENABLED
+              value: "false"
+            {{- else }}
             - name: SPRING_CONFIG_IMPORT
               value: "vault://"
             - name: SPRING_PROFILES_ACTIVE
@@ -65,12 +73,14 @@ spec:
               value: "{{ .Chart.Name }}"
             - name: SPRING_CLOUD_VAULT_KV_PROFILE_SEPARATOR
               value: "/"
+            {{- end }}
             - name: SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE
               value: "100MB"
             - name: SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE
               value: "1000MB"
             - name: SERVER_TOMCAT_MAX_PART_COUNT
               value: "500"
+            {{- if not .Values.keyVault.enabled }}
             # Landing host key: skip GET rate-limit when X-FitNest-Landing-Key matches.
             # Sourced from k8s secret (HashiCorp AppRole is read-only in prod).
             - name: LANDING_API_KEY
@@ -78,6 +88,13 @@ spec:
                 secretKeyRef:
                   name: landing-api-key
                   key: LANDING_API_KEY
+            {{- end }}
+          {{- if .Values.keyVault.enabled }}
+          volumeMounts:
+            - name: secrets
+              mountPath: /mnt/secrets
+              readOnly: true
+          {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
 
@@ -105,3 +122,12 @@ spec:
             periodSeconds: 20
             timeoutSeconds: 5
             failureThreshold: 3
+      {{- if .Values.keyVault.enabled }}
+      volumes:
+        - name: secrets
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ include "app.fullname" . }}
+      {{- end }}
