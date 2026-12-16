@@ -9,7 +9,7 @@ image:
     - name: ghcr-secret
   pullPolicy: IfNotPresent
   repository: ghcr.io/fitnest-code/gateway-backend
-  tag: development-2eb6f10
+  tag: development-430b73c
 ingress:
   annotations:
     nginx.ingress.kubernetes.io/backend-protocol: HTTP
